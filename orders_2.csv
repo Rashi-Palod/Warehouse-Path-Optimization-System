@@ -1,0 +1,6 @@
+pickup_row,pickup_col,drop_row,drop_col,priority
+3,4,15,8,high
+8,4,18,9,low
+5,9,1,9,medium
+14,9,18,1,high
+9,9,1,18,medium

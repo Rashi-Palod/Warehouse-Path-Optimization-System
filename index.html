@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Warehouse Path Optimization</title>
+<link rel="stylesheet" href="code.css">
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="header-left">
+      <div class="title">AI Warehouse Path Optimization</div>
+      <div class="subtitle">// Multi-Agent Autonomous Navigation System</div>
+    </div>
+    <div class="header-right">
+      <span class="algo-badge badge-astar">A* SEARCH</span>
+      <span class="algo-badge badge-hc">HILL-CLIMBING</span>
+      <span class="algo-badge badge-ma">MULTIAGENT</span>
+      <span class="algo-badge badge-astar">20×20 GRID</span>
+    </div>
+  </header>
+ 
+  <div id="upload-section">
+    <h2>Load Simulation Data</h2>
+    <p>Run warehouse-fifty.py first, then load the generated simulation.json file</p>
+    <label class="upload-btn" for="file-input">📂 Load simulation.json</label>
+    <input type="file" id="file-input" accept=".json">
+  </div>
+ 
+  <div id="sim-section">
+    <!-- AI Activity Log -->
+    <div class="ai-log">
+      <div class="ai-log-title">// AI ACTIVITY LOG</div>
+      <div id="log-entries"></div>
+    </div>
+ 
+    <div class="sim-layout">
+      <div class="warehouse-panel">
+        <div class="panel-header">
+          <span class="panel-label">// Warehouse Floor Plan</span>
+          <span class="grid-stats" id="grid-stats">20×20 · Loading...</span>
+        </div>
+        <div id="grid-container">
+          <div id="warehouse-grid"></div>
+        </div>
+        <div class="controls-row">
+          <button class="btn btn-primary" id="play-btn">▶ Play</button>
+          <button class="btn btn-secondary" id="reset-btn">↺ Reset</button>
+          <div class="speed-wrap">
+            <span class="speed-label">SPEED</span>
+            <input type="range" id="speed-slider" min="1" max="10" value="5">
+            <span class="speed-label" id="speed-label">5×</span>
+          </div>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+ 
+      <div class="side-panel">
+        <div class="info-card">
+          <h3>// System Status</h3>
+          <div class="stat-row">
+            <span class="stat-label">Path Planning</span>
+            <span class="stat-value hi">A* Search</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Task Allocation</span>
+            <span class="stat-value hc">Hill-Climbing</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Coordination</span>
+            <span class="stat-value ma">Multiagent</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Step</span>
+            <span class="stat-value" id="stat-step">0 / 0</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Orders</span>
+            <span class="stat-value" id="stat-orders">—</span>
+          </div>
+          <div class="stat-row" id="stat-priority-row" style="display:none">
+            <span class="stat-label">Priority</span>
+            <span class="stat-value" id="stat-priority">—</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Collisions Avoided</span>
+            <span class="stat-value ma" id="stat-collisions">0</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Active Agents</span>
+            <span class="stat-value hi" id="stat-agents">—</span>
+          </div>
+        </div>
+ 
+        <div class="info-card">
+          <h3>// Agent Status</h3>
+          <div id="robot-cards"></div>
+        </div>
+ 
+       
+ 
+        <div class="info-card">
+          <h3>// Order Tracker</h3>
+          <div id="order-tracker"><div style="font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:var(--muted)">Loading orders...</div></div>
+        </div>
+ 
+        <div class="info-card">
+          <h3>// Map Legend</h3>
+          <div class="legend-grid">
+            <div class="legend-item"><div class="legend-swatch" style="background:rgba(244,114,182,0.15);border-color:var(--robot1)"></div>Agent-1</div>
+            <div class="legend-item"><div class="legend-swatch" style="background:rgba(74,222,128,0.15);border-color:var(--robot2)"></div>Agent-2</div>
+            <div class="legend-item"><div class="legend-swatch" style="background:rgba(251,191,36,0.1);border-color:var(--pickup)"></div>Pickup</div>
+            <div class="legend-item"><div class="legend-swatch" style="background:rgba(248,113,113,0.1);border-color:var(--drop)"></div>Drop Zone</div>
+            <div class="legend-item"><div class="legend-swatch" style="background:var(--shelf);border-color:var(--shelf-border)"></div>Shelf</div>
+            <div class="legend-item"><div class="legend-swatch" style="background:var(--wall);border-color:#0d1a24"></div>Wall</div>
+          </div>
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+            <div style="font-family:'Share Tech Mono',monospace;font-size:0.6rem;color:var(--accent1);letter-spacing:0.15em;margin-bottom:7px">// PICKUP PRIORITY</div>
+            <div style="display:flex;flex-direction:column;gap:5px">
+              <div class="legend-item"><span style="font-size:0.85rem">🔴</span><span class="pri-badge pri-high">HIGH</span><span style="margin-left:4px">Urgent — weight ×1</span></div>
+              <div class="legend-item"><span style="font-size:0.85rem">🟡</span><span class="pri-badge pri-medium">MEDIUM</span><span style="margin-left:4px">Normal — weight ×2</span></div>
+              <div class="legend-item"><span style="font-size:0.85rem">🟢</span><span class="pri-badge pri-low">LOW</span><span style="margin-left:4px">Deferred — weight ×3</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+ 
+<script>
+let simData = null;
+let currentStep = 0;
+let playing = false;
+let animInterval = null;
+let speed = 5;
+let collisionCount = 0;
+let orderStates = []; // tracks each order: { pickup, drop, status, agent, deliveredAt, deliveredStep }
+ 
+const robotEmoji = ['🤖', '🦾'];
+let obstacleSet = new Set();
+let wallCells = new Set();
+ 
+// --- AI log entries derived from simulation data ---
+let logEntries = [];
+ 
+function buildOrderStates() {
+  // Map each order to its status by scanning all timeline steps
+  orderStates = simData.orders.map((o, idx) => ({
+    num: idx + 1,
+    pickup: o.pickup,
+    drop: o.drop,
+    priority: o.priority || 'medium',
+    status: 'pending',   // pending | active | delivered
+    agent: null,
+    deliveredAt: null,
+    deliveredStep: null
+  }));
+ 
+  const robots = simData.robots;
+  const steps = simData.steps;
+ 
+  // For each step, figure out which orders are active or delivered
+  // We match orders to robots by comparing pickup/drop coords
+  for (let s = 1; s < steps.length; s++) {
+    robots.forEach(name => {
+      const prev = steps[s-1][name];
+      const curr = steps[s][name];
+      if (!curr || !curr.pickup || curr.pickup.length === 0) return;
+ 
+      // Find which order this robot is currently working on
+      const orderIdx = orderStates.findIndex(o =>
+        o.pickup[0] === curr.pickup[0] && o.pickup[1] === curr.pickup[1] &&
+        o.drop[0]   === curr.drop[0]   && o.drop[1]   === curr.drop[1]
+      );
+      if (orderIdx === -1) return;
+      const order = orderStates[orderIdx];
+ 
+      // Mark active when robot first picks it up
+      if (order.status === 'pending' && curr.status !== 'idle') {
+        order.status = 'active';
+        order.agent  = name;
+      }
+      // Mark delivered
+      if (order.status !== 'delivered' && curr.status === 'delivered') {
+        order.status       = 'delivered';
+        order.agent        = name;
+        order.deliveredAt  = curr.pos;
+        order.deliveredStep = s;
+      }
+    });
+  }
+}
+ 
+function updateOrderTracker(stepIdx) {
+  // Recompute which orders are active/delivered up to this step
+  const localStates = simData.orders.map((o, idx) => ({
+    num: idx + 1,
+    pickup: o.pickup,
+    drop: o.drop,
+    priority: o.priority || 'medium',
+    status: 'pending',
+    agent: null,
+    deliveredAt: null,
+    deliveredStep: null
+  }));
+ 
+  const robots = simData.robots;
+  for (let s = 1; s <= stepIdx && s < simData.steps.length; s++) {
+    robots.forEach(name => {
+      const curr = simData.steps[s][name];
+      if (!curr || !curr.pickup || curr.pickup.length === 0) return;
+      const orderIdx = localStates.findIndex(o =>
+        o.pickup[0] === curr.pickup[0] && o.pickup[1] === curr.pickup[1] &&
+        o.drop[0]   === curr.drop[0]   && o.drop[1]   === curr.drop[1]
+      );
+      if (orderIdx === -1) return;
+      const order = localStates[orderIdx];
+      if (order.status === 'pending' && curr.status !== 'idle') {
+        order.status = 'active'; order.agent = name;
+      }
+      if (order.status !== 'delivered' && curr.status === 'delivered') {
+        order.status = 'delivered'; order.agent = name;
+        order.deliveredAt = curr.pos; order.deliveredStep = s;
+      }
+    });
+  }
+ 
+  const container = document.getElementById('order-tracker');
+  const robotColors = ['var(--robot1)', 'var(--robot2)'];
+ 
+  // Priority counts for summary
+  const priCounts = { high: 0, medium: 0, low: 0 };
+  localStates.forEach(o => { if (priCounts[o.priority] !== undefined) priCounts[o.priority]++; });
+ 
+  container.innerHTML = localStates.map(o => {
+    const agentIdx = o.agent ? simData.robots.indexOf(o.agent) : -1;
+    const agentColor = agentIdx >= 0 ? robotColors[agentIdx] : 'var(--muted)';
+ 
+    let badgeClass, badgeText;
+    if (o.status === 'delivered') { badgeClass = 'osb-delivered'; badgeText = 'DELIVERED ✓'; }
+    else if (o.status === 'active') { badgeClass = 'osb-active'; badgeText = 'IN PROGRESS'; }
+    else { badgeClass = 'osb-pending'; badgeText = 'PENDING'; }
+ 
+    const priBadge = `<span class="pri-badge pri-${o.priority}">${o.priority}</span>`;
+ 
+    let details = `<span class="c-pickup">▲ Pickup: (${o.pickup[0]}, ${o.pickup[1]})</span><br>` +
+                  `<span class="c-drop">▼ Drop:   (${o.drop[0]}, ${o.drop[1]})</span>`;
+ 
+    if (o.status === 'delivered') {
+      details += `<br><span class="c-green">✔ Delivered at (${o.deliveredAt[0]}, ${o.deliveredAt[1]}) — step ${o.deliveredStep}</span>` +
+                 `<br><span class="c-blue">by ${o.agent}</span>`;
+    } else if (o.status === 'active') {
+      details += `<br><span style="color:${agentColor}">⚙ Assigned to ${o.agent}</span>`;
+    }
+ 
+    return `<div class="order-item status-${o.status}">
+      <div class="order-header">
+        <span class="order-num">Order #${o.num}${priBadge}</span>
+        <span class="order-status-badge ${badgeClass}">${badgeText}</span>
+      </div>
+      <div class="order-detail">${details}</div>
+    </div>`;
+  }).join('') +
+  `<div class="priority-summary">
+    <div class="pri-count"><div class="pri-dot" style="background:var(--pri-high)"></div>${priCounts.high} high</div>
+    <div class="pri-count"><div class="pri-dot" style="background:var(--pri-medium)"></div>${priCounts.medium} medium</div>
+    <div class="pri-count"><div class="pri-dot" style="background:var(--pri-low)"></div>${priCounts.low} low</div>
+  </div>`;
+}
+ 
+function buildLogEntries() {
+  logEntries = [];
+  // Scan steps for status transitions
+  const robots = simData.robots;
+  const steps = simData.steps;
+ 
+  // Order assignments (first time a robot gets a non-idle status)
+  const firstAssign = {};
+  // Collision events (detect when a robot stays in same pos two steps in a row while busy)
+  for (let s = 1; s < steps.length; s++) {
+    robots.forEach((name, i) => {
+      const prev = steps[s-1][name];
+      const curr = steps[s][name];
+      if (!curr) return;
+ 
+      // Hill-climbing assignment
+      if (prev && prev.status === 'idle' && curr.status !== 'idle') {
+        const pri = curr.priority || 'medium';
+        logEntries.push({ step: s, type: 'hc', msg: `Hill-Climbing assigned [${pri.toUpperCase()}] order to ${name} → pickup (${curr.pickup})` });
+      }
+ 
+      // Picked up
+      if (prev && prev.status === 'moving_to_pickup' && curr.status === 'picked') {
+        logEntries.push({ step: s, type: 'astar', msg: `A* complete: ${name} reached pickup (${curr.pos})` });
+      }
+ 
+      // Delivered
+      if (prev && prev.status !== 'delivered' && curr.status === 'delivered') {
+        logEntries.push({ step: s, type: 'delivery', msg: `${name} delivered order to (${curr.pos}) ✓` });
+      }
+ 
+      // Collision avoidance (robot didn't move but is busy)
+      if (prev && curr.status.includes('moving') &&
+          prev.pos[0] === curr.pos[0] && prev.pos[1] === curr.pos[1] &&
+          prev.status === curr.status) {
+        collisionCount++;
+        logEntries.push({ step: s, type: 'collision', msg: `Multiagent: ${name} waited/replanned at (${curr.pos})` });
+      }
+    });
+  }
+}
+ 
+document.getElementById('file-input').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      simData = JSON.parse(ev.target.result);
+      initSimulation();
+    } catch {
+      alert('Invalid JSON. Run warehouse.py first.');
+    }
+  };
+  reader.readAsText(file);
+});
+ 
+function initSimulation() {
+  document.getElementById('upload-section').style.display = 'none';
+  document.getElementById('sim-section').classList.add('visible');
+ 
+  const ROWS = simData.grid.rows;
+  const COLS = simData.grid.cols;
+ 
+  obstacleSet = new Set(simData.obstacles.map(([r,c]) => `${r},${c}`));
+  wallCells = new Set();
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if ((r === 0 || r === ROWS-1 || c === 0 || c === COLS-1) && obstacleSet.has(`${r},${c}`)) {
+        wallCells.add(`${r},${c}`);
+      }
+    }
+  }
+ 
+  collisionCount = 0;
+  buildLogEntries();
+  buildOrderStates();
+ 
+  document.getElementById('stat-orders').textContent = simData.orders.length;
+  document.getElementById('stat-agents').textContent = simData.robots.length;
+ 
+  // Priority breakdown
+  const pc = { high: 0, medium: 0, low: 0 };
+  simData.orders.forEach(o => { if (pc[o.priority||'medium'] !== undefined) pc[o.priority||'medium']++; });
+  const priParts = [];
+  if (pc.high)   priParts.push(`${pc.high}H`);
+  if (pc.medium) priParts.push(`${pc.medium}M`);
+  if (pc.low)    priParts.push(`${pc.low}L`);
+  if (priParts.length) {
+    document.getElementById('stat-priority').textContent = priParts.join(' / ');
+    document.getElementById('stat-priority-row').style.display = 'flex';
+  }
+  document.getElementById('stat-step').textContent = `0 / ${simData.steps.length - 1}`;
+  document.getElementById('stat-collisions').textContent = collisionCount;
+  document.getElementById('grid-stats').textContent = `${ROWS}×${COLS} · ${simData.obstacles.length} obstacles · ${simData.steps.length} steps`;
+ 
+  buildGrid();
+  buildRobotCards();
+  renderStep(0);
+  updateLog(0);
+}
+ 
+function buildGrid() {
+  const ROWS = simData.grid.rows;
+  const COLS = simData.grid.cols;
+  const grid = document.getElementById('warehouse-grid');
+  grid.style.gridTemplateColumns = `repeat(${COLS}, 1fr)`;
+  grid.innerHTML = '';
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.id = `cell-${r}-${c}`;
+      const key = `${r},${c}`;
+      if (wallCells.has(key)) cell.classList.add('wall');
+      else if (obstacleSet.has(key)) cell.classList.add('obstacle');
+      else cell.classList.add('aisle');
+      grid.appendChild(cell);
+    }
+  }
+}
+ 
+function buildRobotCards() {
+  const container = document.getElementById('robot-cards');
+  container.innerHTML = '';
+  simData.robots.forEach((name, i) => {
+    const card = document.createElement('div');
+    card.className = `robot-card r${i+1}`;
+    card.innerHTML = `
+      <div class="robot-name">
+        <div class="rdot"></div>${name}
+        <span class="status-badge badge-idle" id="robot-badge-${i}" style="margin-left:auto">IDLE</span>
+      </div>
+      <div class="robot-pos" id="robot-pos-${i}" style="color:${i===0?'var(--robot1)':'var(--robot2)'}">pos: —</div>
+      <div class="robot-status-text" id="robot-status-${i}">Waiting for orders</div>
+    `;
+    container.appendChild(card);
+  });
+}
+ 
+function clearDynamicCells() {
+  document.querySelectorAll('.cell').forEach(cell => {
+    cell.classList.remove('robot1','robot2','pickup','drop');
+    cell.innerHTML = '';
+  });
+}
+ 
+function renderStep(stepIdx) {
+  clearDynamicCells();
+  currentStep = stepIdx;
+  const step = simData.steps[stepIdx];
+ 
+  // Draw pickup / drop markers
+  simData.robots.forEach(name => {
+    const data = step[name];
+    if (!data) return;
+    if (data.pickup && data.pickup.length === 2) {
+      const cell = document.getElementById(`cell-${data.pickup[0]}-${data.pickup[1]}`);
+      if (cell && !cell.classList.contains('obstacle') && !cell.classList.contains('wall')) {
+        cell.classList.add('pickup');
+        const pri = data.priority || 'medium';
+        const priColor = pri === 'high' ? 'var(--pri-high)' : pri === 'low' ? 'var(--pri-low)' : 'var(--pri-medium)';
+        const priLetter = pri === 'high' ? '🔴' : pri === 'low' ? '🟢' : '🟡';
+        cell.innerHTML = `<span style="font-size:0.75rem;line-height:1" title="Priority: ${pri}">${priLetter}</span>`;
+        cell.style.boxShadow = `0 0 10px ${priColor}`;
+        cell.style.borderColor = priColor;
+      }
+    }
+    if (data.drop && data.drop.length === 2) {
+      const cell = document.getElementById(`cell-${data.drop[0]}-${data.drop[1]}`);
+      if (cell && !cell.classList.contains('obstacle') && !cell.classList.contains('wall') && !cell.classList.contains('pickup')) {
+        cell.classList.add('drop');
+        cell.innerHTML = `<span style="font-size:0.9rem">🎯</span>`;
+      }
+    }
+  });
+ 
+  // Draw robots
+  simData.robots.forEach((name, i) => {
+    const data = step[name];
+    if (!data || !data.pos) return;
+    const [r, c] = data.pos;
+    const cell = document.getElementById(`cell-${r}-${c}`);
+    if (!cell) return;
+    cell.classList.remove('pickup','drop','aisle');
+    cell.classList.add(`robot${i+1}`);
+    cell.innerHTML = `<span class="robot-icon">${robotEmoji[i]}</span>`;
+ 
+    document.getElementById(`robot-pos-${i}`).textContent = `pos: (${r}, ${c})`;
+    const statusMap = {
+      'moving_to_pickup': ['MOVING →',  'badge-moving',    `→ Pickup (${data.pickup})`],
+      'picked':           ['PICKED ▲',  'badge-picked',    `Picked at (${data.pickup})`],
+      'moving_to_drop':   ['CARRYING',  'badge-moving',    `→ Drop (${data.drop})`],
+      'delivered':        ['DONE ✓',    'badge-delivered', `Delivered to (${data.drop})`],
+      'idle':             ['IDLE',      'badge-idle',      'Waiting for order'],
+    };
+    const [label, cls, txt] = statusMap[data.status] || ['IDLE','badge-idle',''];
+    const badge = document.getElementById(`robot-badge-${i}`);
+    badge.textContent = label;
+    badge.className = `status-badge ${cls}`;
+    document.getElementById(`robot-status-${i}`).textContent = txt;
+  });
+ 
+  document.getElementById('stat-step').textContent = `${stepIdx} / ${simData.steps.length - 1}`;
+  const pct = simData.steps.length > 1 ? (stepIdx / (simData.steps.length - 1)) * 100 : 0;
+  document.getElementById('progress-fill').style.width = `${pct}%`;
+ 
+  updateLog(stepIdx);
+  updateOrderTracker(stepIdx);
+}
+ 
+function updateLog(stepIdx) {
+  const container = document.getElementById('log-entries');
+  const relevant = logEntries.filter(e => e.step <= stepIdx);
+  const last5 = relevant.slice(-5);
+  container.innerHTML = last5.map(e => {
+    const cls = {hc:'log-hc', astar:'log-astar', collision:'log-collision', delivery:'log-delivery'}[e.type] || 'log-system';
+    const prefix = {hc:'[HC]', astar:'[A*]', collision:'[MA]', delivery:'[OK]'}[e.type] || '[--]';
+    return `<div class="log-entry ${cls}">${prefix} step ${e.step}: ${e.msg}</div>`;
+  }).join('') || '<div class="log-entry log-system">Waiting for simulation to start...</div>';
+  container.scrollTop = container.scrollHeight;
+}
+ 
+document.getElementById('play-btn').addEventListener('click', () => { playing ? pauseSim() : playSim(); });
+document.getElementById('reset-btn').addEventListener('click', () => {
+  pauseSim(); renderStep(0);
+  document.getElementById('play-btn').textContent = '▶ Play';
+});
+document.getElementById('speed-slider').addEventListener('input', e => {
+  speed = parseInt(e.target.value);
+  document.getElementById('speed-label').textContent = `${speed}×`;
+  if (playing) { pauseSim(); playSim(); }
+});
+ 
+function playSim() {
+  if (currentStep >= simData.steps.length - 1) currentStep = 0;
+  playing = true;
+  document.getElementById('play-btn').textContent = '⏸ Pause';
+  animInterval = setInterval(() => {
+    if (currentStep >= simData.steps.length - 1) {
+      pauseSim();
+      document.getElementById('play-btn').textContent = '↺ Replay';
+      return;
+    }
+    renderStep(currentStep + 1);
+  }, Math.round(500 / speed));
+}
+ 
+function pauseSim() {
+  playing = false;
+  clearInterval(animInterval);
+  document.getElementById('play-btn').textContent = '▶ Play';
+}
+</script>
+</body>
+</html>
