@@ -1,4 +1,4 @@
-**Warehouse Path Optimization System for Multi-Agent System**
+**Warehouse Path Optimization for Multi-Agent System**
 
 This project is a warehouse simulation system that uses two autonomous robots to fulfil pickup and delivery orders in a 20×20 grid-based warehouse environment.
 The system combines A Search* for path planning and Hill Climbing for task allocation to coordinate robot movements and manage multiple warehouse orders while navigating around obstacles.
